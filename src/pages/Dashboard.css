@@ -609,9 +609,9 @@
 .cp-readiness-card {
   position: relative;
   min-height: 177px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   overflow: hidden;
   gap: 20px;
   margin-bottom: 17px;
@@ -677,6 +677,109 @@
   border-radius: 50%;
   background: conic-gradient(var(--cp-green) 0deg 266deg, #d9e2d3 266deg 360deg);
   transform: rotate(-40deg);
+}
+
+.cp-readiness-breakdown {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(230px, 0.8fr);
+  gap: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(97 126 98 / 18%);
+}
+
+.cp-readiness-factors {
+  display: grid;
+  gap: 9px;
+}
+
+.cp-readiness-factor {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cp-readiness-factor > span {
+  display: grid;
+  gap: 3px;
+}
+
+.cp-readiness-factor strong,
+.cp-readiness-recommendations > strong {
+  color: var(--cp-ink);
+  font-size: 9px;
+}
+
+.cp-readiness-factor small {
+  color: var(--cp-muted);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.cp-readiness-factor b {
+  flex: 0 0 auto;
+  color: var(--cp-green);
+  font-size: 9px;
+}
+
+.cp-readiness-recommendations {
+  padding: 11px 13px;
+  border: 1px solid rgb(97 126 98 / 15%);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 55%);
+}
+
+.cp-readiness-recommendations ul {
+  display: grid;
+  gap: 7px;
+  margin: 8px 0 0;
+  padding-left: 14px;
+  color: var(--cp-green);
+}
+
+.cp-readiness-recommendation-heading {
+  display: block;
+  margin-top: 13px;
+}
+
+.cp-readiness-recommendations li,
+.cp-readiness-recommendations a,
+.cp-readiness-recommendations p,
+.cp-readiness-error {
+  color: var(--cp-muted);
+  font-size: 8px;
+  line-height: 1.6;
+}
+
+.cp-readiness-recommendations a {
+  color: var(--cp-green);
+  text-decoration: none;
+}
+
+.cp-readiness-recommendations a:hover {
+  text-decoration: underline;
+}
+
+.cp-readiness-recommendations p {
+  margin: 7px 0 0;
+}
+
+.cp-readiness-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.cp-readiness-error button {
+  border: 0;
+  color: var(--cp-green);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .cp-gauge-inner {
@@ -929,7 +1032,7 @@
 .cp-weekly-chart {
   height: 105px;
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 11px;
   margin-top: 7px;
 }
@@ -967,6 +1070,7 @@
 .cp-chart-day {
   color: var(--cp-subtle);
   font-size: 8px;
+  text-align: center;
 }
 
 .cp-dsa-footer {
@@ -1000,6 +1104,21 @@
 .cp-skills-list {
   display: grid;
   gap: 14px;
+}
+
+.cp-skills-list .cp-skill {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f0f2ee;
+}
+
+.cp-skills-list .cp-skill:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.cp-skills-list .cp-skill small {
+  color: var(--cp-muted);
+  font-size: 8px;
 }
 
 .cp-skill-heading {
@@ -1080,12 +1199,17 @@
 .cp-plan-row {
   min-height: 43px;
   display: grid;
-  grid-template-columns: 17px 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
   border-top: 1px solid #f0f2ee;
   color: #566359;
   font-size: 9px;
+  text-decoration: none;
+}
+
+.cp-plan-row:hover {
+  color: var(--cp-green);
 }
 
 .cp-plan-check {
@@ -1422,6 +1546,11 @@
   .cp-readiness-card {
     min-height: 165px;
     padding: 20px;
+  }
+
+  .cp-readiness-breakdown {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .cp-readiness-card h2 {

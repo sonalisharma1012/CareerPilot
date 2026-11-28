@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { apiRequest, clearAuthToken } from '../lib/api'
 import './Dashboard.css'
 
 const navigation = [
@@ -10,52 +11,140 @@ const navigation = [
   { id: 'profile', path: '/profile', label: 'My profile', icon: 'user' },
 ]
 
-const applications = [
-  {
-    company: 'Atlassian',
-    role: 'Software Engineer Intern',
-    initials: 'A',
-    tone: 'lavender',
-    date: 'Applied Oct 12',
-    status: 'In review',
-    statusTone: 'review',
-  },
-  {
-    company: 'Razorpay',
-    role: 'Frontend Developer Intern',
-    initials: 'R',
-    tone: 'blue',
-    date: 'Applied Oct 10',
-    status: 'Interview',
-    statusTone: 'interview',
-  },
-  {
-    company: 'Adobe',
-    role: 'Member of Technical Staff',
-    initials: 'A',
-    tone: 'peach',
-    date: 'Applied Oct 08',
-    status: 'Assessment',
-    statusTone: 'assessment',
-  },
-]
+const emptyDashboardState = () => ({
+  profile: { status: 'loading', value: null, error: '' },
+  jobs: { status: 'loading', value: null, error: '' },
+  dsa: { status: 'loading', value: null, error: '' },
+  skills: { status: 'loading', value: null, error: '' },
+  resume: { status: 'loading', value: null, error: '' },
+})
 
-const weeklyPractice = [
-  { day: 'M', solved: 4 },
-  { day: 'T', solved: 6 },
-  { day: 'W', solved: 3 },
-  { day: 'T', solved: 7 },
-  { day: 'F', solved: 5 },
-  { day: 'S', solved: 2 },
-  { day: 'S', solved: 0 },
-]
+function dashboardRequestState(result, field, isValid, label) {
+  if (result.status === 'rejected') {
+    return {
+      status: 'error',
+      value: null,
+      error: result.reason?.message || `Unable to load ${label}.`,
+    }
+  }
 
-const skills = [
-  { name: 'Problem solving', value: 82, color: 'green' },
-  { name: 'React & frontend', value: 74, color: 'blue' },
-  { name: 'Data structures', value: 68, color: 'purple' },
-  { name: 'Communication', value: 56, color: 'orange' },
-]
+  const value = result.value?.[field]
+  if (!isValid(value)) {
+    return {
+      status: 'error',
+      value: null,
+      error: `The server returned invalid ${label} data.`,
+    }
+  }
+  return { status: 'ready', value, error: '' }
+}
+
+function useDashboardData() {
+  const [data, setData] = useState(emptyDashboardState)
+  const [refreshAttempt, setRefreshAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    Promise.allSettled([
+      apiRequest('/api/users/me', { signal: controller.signal }),
+      apiRequest('/api/jobs', { signal: controller.signal }),
+      apiRequest('/api/dsa/stats', { signal: controller.signal }),
+      apiRequest('/api/skills', { signal: controller.signal }),
+      apiRequest('/api/resume', { signal: controller.signal }),
+    ]).then((results) => {
+      if (controller.signal.aborted) return
+      setData({
+        profile: dashboardRequestState(
+          results[0],
+          'user',
+          (user) => Boolean(user && typeof user.id === 'string' && typeof user.name === 'string'),
+          'profile',
+        ),
+        jobs: dashboardRequestState(results[1], 'jobs', Array.isArray, 'applications'),
+        dsa: dashboardRequestState(
+          results[2],
+          'stats',
+          (stats) => Boolean(
+            stats
+            && Number.isFinite(stats.totalProblems)
+            && Number.isFinite(stats.solvedCount)
+            && stats.statusCounts
+            && Number.isFinite(stats.statusCounts.Solved),
+          ),
+          'DSA progress',
+        ),
+        skills: dashboardRequestState(results[3], 'skills', Array.isArray, 'skills'),
+        resume: dashboardRequestState(
+          results[4],
+          'resume',
+          (resume) => Boolean(resume && Array.isArray(resume.education) && Array.isArray(resume.skills)),
+          'resume',
+        ),
+      })
+    })
+
+    return () => controller.abort()
+  }, [refreshAttempt])
+
+  function retry() {
+    setData(emptyDashboardState())
+    setRefreshAttempt((attempt) => attempt + 1)
+  }
+
+  return { data, retry }
+}
+
+function initialsFor(name = '') {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase() || 'CP'
+}
+
+function formatJobDate(value) {
+  if (!value) return 'Date unavailable'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date)
+}
+
+function resumeCompleteness(resume) {
+  const sections = [
+    Boolean(resume.contact?.name && resume.contact?.email),
+    resume.education.some((entry) => entry.school || entry.degree),
+    resume.skills.length > 0,
+    resume.projects?.some((entry) => entry.name || entry.description),
+    resume.experience?.some((entry) => entry.organization || entry.role || entry.description),
+    resume.certifications?.some((entry) => entry.name),
+  ]
+  return Math.round((sections.filter(Boolean).length / sections.length) * 100)
+}
+
+function profileCompleteness(profile) {
+  const details = [
+    Boolean(profile.name?.trim()),
+    Boolean(profile.university?.trim() && profile.degree?.trim()),
+    Number.isInteger(profile.graduationYear),
+    Boolean(profile.targetRole?.trim()),
+    Boolean(profile.preferredLocation?.trim()),
+  ]
+  return Math.round((details.filter(Boolean).length / details.length) * 100)
+}
+
+function greetingFor(hour) {
+  if (hour < 12) return 'Good morning'
+  if (hour < 18) return 'Good afternoon'
+  return 'Good evening'
+}
 
 export function Icon({ name, className = '' }) {
   const paths = {
@@ -97,7 +186,16 @@ function Brand({ sidebar = false }) {
   )
 }
 
-export function Sidebar({ isOpen, onClose, activeSection }) {
+export function Sidebar({ isOpen, onClose, activeSection, user }) {
+  function handleLogout(event) {
+    try {
+      clearAuthToken()
+    } catch (error) {
+      event.preventDefault()
+      window.alert(error.message)
+    }
+  }
+
   return (
     <>
       <button
@@ -135,6 +233,10 @@ export function Sidebar({ isOpen, onClose, activeSection }) {
               {activeSection === item.id && <span className="cp-active-indicator" />}
             </a>
           ))}
+          <a className="cp-sidebar-link" href="/login" onClick={handleLogout}>
+            <Icon name="arrow" />
+            <span>Log out</span>
+          </a>
         </nav>
 
         <div className="cp-sidebar-bottom">
@@ -147,10 +249,10 @@ export function Sidebar({ isOpen, onClose, activeSection }) {
             </a>
           </div>
           <a className="cp-sidebar-profile" href="/profile" onClick={onClose}>
-            <span className="cp-user-avatar">AM</span>
+            <span className="cp-user-avatar">{initialsFor(user?.name)}</span>
             <span className="cp-user-meta">
-              <strong>Ava Morgan</strong>
-              <small>Computer Science · Year 3</small>
+              <strong>{user?.name || 'Your account'}</strong>
+              <small>{user?.email || 'Manage your profile'}</small>
             </span>
             <Icon name="chevron" className="cp-profile-chevron" />
           </a>
@@ -180,7 +282,7 @@ export function Notifications() {
         <section
           className="cp-notification-popover"
           id="sample-notifications"
-          aria-label="Sample notifications"
+          aria-label="Notifications"
         >
           <div className="cp-notification-heading">
             <strong>Notifications</strong>
@@ -192,21 +294,7 @@ export function Notifications() {
               ×
             </button>
           </div>
-          <article className="cp-notification-item">
-            <span className="cp-notification-dot" />
-            <span>
-              <strong>Interview coming up</strong>
-              <small>Razorpay · Sample reminder for Thursday</small>
-            </span>
-          </article>
-          <article className="cp-notification-item">
-            <span className="cp-notification-dot is-muted" />
-            <span>
-              <strong>Keep your practice streak going</strong>
-              <small>You solved 27 sample problems this week</small>
-            </span>
-          </article>
-          <p>Example notifications only. Nothing is sent or stored.</p>
+          <p>Notifications are not connected yet.</p>
         </section>
       )}
     </div>
@@ -228,35 +316,116 @@ function MetricCard({ label, value, note, icon, trend, color }) {
 }
 
 function ReadinessCard() {
+  const [readiness, setReadiness] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refreshAttempt, setRefreshAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.resolve().then(async () => {
+      try {
+        const result = await apiRequest('/api/readiness', { signal: controller.signal })
+        if (!result.readiness || !Array.isArray(result.readiness.factors)) {
+          throw new Error('The server returned invalid readiness data.')
+        }
+        setReadiness(result.readiness)
+        setError('')
+      } catch (requestError) {
+        if (requestError.name !== 'AbortError') {
+          setError(requestError.message || 'Unable to load placement readiness.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false)
+      }
+    })
+    return () => controller.abort()
+  }, [refreshAttempt])
+
+  const score = readiness?.score
+
   return (
     <section className="cp-readiness-card" id="readiness">
       <div className="cp-readiness-copy">
         <span className="cp-section-kicker">YOUR PLACEMENT READINESS</span>
-        <h2>You&apos;re on a good path, Ava.</h2>
+        <h2>{score === undefined ? 'Your saved progress, in view.' : `${score}% readiness estimate`}</h2>
         <p>
-          You&apos;ve built a strong foundation. Keep sharpening your interview
-          practice to be ready for what&apos;s next.
+          {readiness?.scoreType || 'Loading an estimate based on your saved profile, skills, and DSA progress.'}
         </p>
-        <a className="cp-readiness-link" href="#weekly-plan">
-          See your next steps <Icon name="arrow" />
-        </a>
       </div>
       <div
         className="cp-readiness-gauge"
         role="img"
-        aria-label="Placement readiness is 74 percent"
+        aria-label={score === undefined ? 'Placement readiness is loading' : `Placement readiness estimate is ${score} percent`}
+        style={score === undefined ? undefined : {
+          background: `conic-gradient(var(--cp-green) 0deg ${score * 3.6}deg, #d9e2d3 ${score * 3.6}deg 360deg)`,
+        }}
       >
         <div className="cp-gauge-inner">
-          <strong>74<span>%</span></strong>
-          <small>Ready</small>
+          <strong>{score === undefined ? '—' : <>{score}<span>%</span></>}</strong>
+          <small>{isLoading ? 'Loading' : 'Estimate'}</small>
         </div>
+      </div>
+      <div className="cp-readiness-breakdown">
+        {error && (
+          <p className="cp-readiness-error" role="alert">
+            {error}{' '}
+            <button type="button" onClick={() => {
+              setIsLoading(true)
+              setRefreshAttempt((attempt) => attempt + 1)
+            }}>
+              Try again
+            </button>
+          </p>
+        )}
+        {!error && isLoading && <p role="status">Loading your saved readiness data...</p>}
+        {!error && !isLoading && readiness && (
+          <>
+            <div className="cp-readiness-factors">
+              {readiness.factors.map((factor) => (
+                <div className="cp-readiness-factor" key={factor.key}>
+                  <span><strong>{factor.label}</strong><small>{factor.rule}</small></span>
+                  <b>{factor.earned}/{factor.maximum}</b>
+                </div>
+              ))}
+            </div>
+            <div className="cp-readiness-recommendations">
+              <strong>Areas to complete</strong>
+              {readiness.missingAreas.length ? (
+                <ul>
+                  {readiness.missingAreas.map((area) => <li key={area}>{area}</li>)}
+                </ul>
+              ) : <p>All formula criteria are met.</p>}
+              {readiness.recommendations.length > 0 && <strong className="cp-readiness-recommendation-heading">Recommended next steps</strong>}
+              {readiness.recommendations.length ? (
+                <ul>
+                  {readiness.recommendations.map((item) => (
+                    <li key={item.key}>
+                      <a href={item.key === 'profile' ? '/profile' : item.key === 'skills' ? '/skills' : '/dsa'}>
+                        {item.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>Keep your saved details current. This estimate is not a guarantee of placement.</p>}
+            </div>
+          </>
+        )}
       </div>
       <div className="cp-readiness-decoration" aria-hidden="true" />
     </section>
   )
 }
 
-function ApplicationsPanel() {
+function ApplicationsPanel({ data, onRetry }) {
+  const jobs = data.value || []
+  const recentJobs = [...jobs]
+    .sort((left, right) => (
+      new Date(right.updatedAt || right.createdAt || right.appliedDate).getTime()
+      - new Date(left.updatedAt || left.createdAt || left.appliedDate).getTime()
+    ))
+    .slice(0, 3)
+
   return (
     <section className="cp-panel cp-applications-panel" id="applications">
       <div className="cp-panel-heading">
@@ -269,35 +438,53 @@ function ApplicationsPanel() {
         </a>
       </div>
       <div className="cp-application-list">
-        {applications.map((application) => (
-          <article className="cp-application-row" key={application.company}>
-            <span className={`cp-company-avatar ${application.tone}`}>
-              {application.initials}
-            </span>
-            <div className="cp-application-role">
-              <strong>{application.company}</strong>
-              <span>{application.role}</span>
-            </div>
-            <span className="cp-application-date">{application.date}</span>
-            <span className={`cp-status ${application.statusTone}`}>
-              <span />
-              {application.status}
-            </span>
-          </article>
-        ))}
+        {data.status === 'loading' && <p role="status">Loading your saved applications...</p>}
+        {data.status === 'error' && (
+          <p role="alert">{data.error} <button type="button" onClick={onRetry}>Try again</button></p>
+        )}
+        {data.status === 'ready' && recentJobs.length === 0 && (
+          <p>No applications are saved yet. <a href="/jobs">Add your first role</a>.</p>
+        )}
+        {data.status === 'ready' && recentJobs.map((job) => {
+          const tone = {
+            Saved: 'saved',
+            Applied: 'review',
+            Assessment: 'assessment',
+            Interview: 'interview',
+            Offer: 'interview',
+          }[job.status] || ''
+
+          return (
+            <article className="cp-application-row" key={job.id}>
+              <span className="cp-company-avatar lavender">{initialsFor(job.companyName)}</span>
+              <div className="cp-application-role">
+                <strong>{job.companyName}</strong>
+                <span>{job.jobRole}</span>
+              </div>
+              <span className="cp-application-date">{formatJobDate(job.appliedDate)}</span>
+              <span className={`cp-status ${tone}`}>
+                <span />
+                {job.status}
+              </span>
+            </article>
+          )
+        })}
       </div>
     </section>
   )
 }
 
-function DsaPanel() {
-  const maxSolved = Math.max(...weeklyPractice.map((day) => day.solved))
+function DsaPanel({ data, onRetry }) {
+  const stats = data.value
+  const statusCounts = stats?.statusCounts || { 'To Do': 0, Attempted: 0, Solved: 0 }
+  const statuses = ['To Do', 'Attempted', 'Solved']
+  const maximum = Math.max(...statuses.map((status) => statusCounts[status]), 1)
 
   return (
     <section className="cp-panel cp-dsa-panel" id="dsa-progress">
       <div className="cp-panel-heading">
         <div>
-          <span className="cp-section-kicker">BUILD YOUR CONSISTENCY</span>
+          <span className="cp-section-kicker">YOUR SAVED PRACTICE</span>
           <h2>DSA practice</h2>
         </div>
         <a className="cp-icon-link" href="/dsa" aria-label="View DSA practice">
@@ -305,122 +492,117 @@ function DsaPanel() {
         </a>
       </div>
       <div className="cp-dsa-total">
-        <strong>68</strong>
+        <strong>{data.status === 'ready' ? stats.solvedCount : '—'}</strong>
         <span>problems solved</span>
-        <span className="cp-dsa-goal">Goal: 100</span>
+        <span className="cp-dsa-goal">
+          {data.status === 'ready' ? `${stats.totalProblems} tracked` : 'Saved progress'}
+        </span>
       </div>
-      <div
-        className="cp-weekly-chart"
-        role="img"
-        aria-label="Problems solved this week: Monday 4, Tuesday 6, Wednesday 3, Thursday 7, Friday 5, Saturday 2, Sunday 0"
-      >
-        {weeklyPractice.map((day, index) => (
-          <div className="cp-chart-column" key={`${day.day}-${index}`}>
-            <div className="cp-bar-track">
-              <span
-                className={`cp-bar${index === 3 ? ' is-highlighted' : ''}`}
-                style={{ height: `${Math.max((day.solved / maxSolved) * 100, 4)}%` }}
-              />
-            </div>
-            <span className="cp-chart-day">{day.day}</span>
+      {data.status === 'loading' && <p role="status">Loading your saved DSA progress...</p>}
+      {data.status === 'error' && (
+        <p role="alert">{data.error} <button type="button" onClick={onRetry}>Try again</button></p>
+      )}
+      {data.status === 'ready' && (
+        <>
+          <p className="cp-section-kicker">PROGRESS BY STATUS</p>
+          <div
+            className="cp-weekly-chart"
+            role="img"
+            aria-label={statuses.map((status) => `${status}: ${statusCounts[status]}`).join(', ')}
+          >
+            {statuses.map((status) => (
+              <div className="cp-chart-column" key={status}>
+                <div className="cp-bar-track">
+                  <span
+                    className={`cp-bar${status === 'Solved' ? ' is-highlighted' : ''}`}
+                    style={{ height: `${statusCounts[status] ? Math.max((statusCounts[status] / maximum) * 100, 4) : 0}%` }}
+                  />
+                </div>
+                <span className="cp-chart-day">{status}</span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="cp-dsa-footer">
-        <span><span className="cp-dot" /> 27 this week</span>
-        <span className="cp-dsa-streak">✳ 5 day streak</span>
-      </div>
+        </>
+      )}
     </section>
   )
 }
 
-function SkillsPanel() {
+function SkillsPanel({ data, onRetry }) {
+  const skills = data.value || []
+
   return (
     <section className="cp-panel cp-skills-panel" id="skills">
       <div className="cp-panel-heading">
         <div>
           <span className="cp-section-kicker">GROW WITH INTENTION</span>
-          <h2>Skill progress</h2>
+          <h2>Saved skills</h2>
         </div>
         <a className="cp-panel-action" href="/skills">
           Skill matching <Icon name="arrow" />
         </a>
       </div>
       <div className="cp-skills-list">
-        {skills.map((skill) => (
+        {data.status === 'loading' && <p role="status">Loading your saved skills...</p>}
+        {data.status === 'error' && (
+          <p role="alert">{data.error} <button type="button" onClick={onRetry}>Try again</button></p>
+        )}
+        {data.status === 'ready' && skills.length === 0 && (
+          <p>No skills are saved yet. <a href="/skills">Add a skill</a>.</p>
+        )}
+        {data.status === 'ready' && skills.map((skill) => (
           <div className="cp-skill" key={skill.name}>
             <div className="cp-skill-heading">
               <span>{skill.name}</span>
-              <strong>{skill.value}%</strong>
+              <strong>{skill.proficiency}</strong>
             </div>
-            <div
-              className="cp-skill-track"
-              role="progressbar"
-              aria-label={skill.name}
-              aria-valuenow={skill.value}
-              aria-valuemin="0"
-              aria-valuemax="100"
-            >
-              <span className={skill.color} style={{ width: `${skill.value}%` }} />
-            </div>
+            <small>{skill.category}</small>
           </div>
         ))}
-      </div>
-      <div className="cp-skill-insight">
-        <span className="cp-insight-spark">✳</span>
-        <span><strong>Next up:</strong> Try a mock interview to build communication confidence.</span>
       </div>
     </section>
   )
 }
 
-function WeeklyPlan() {
+function WorkspaceActionsPanel() {
   return (
     <section className="cp-panel cp-plan-panel" id="weekly-plan">
       <div className="cp-panel-heading">
         <div>
-          <span className="cp-section-kicker">A FEW GOOD NEXT STEPS</span>
-          <h2>This week&apos;s plan</h2>
+          <span className="cp-section-kicker">YOUR WORKSPACE</span>
+          <h2>Choose a next step</h2>
         </div>
-        <span className="cp-plan-count">2 of 4 done</span>
       </div>
       <div className="cp-plan-list">
-        <div className="cp-plan-row is-done">
-          <span className="cp-plan-check"><Icon name="check" /></span>
-          <span>Review your resume summary</span>
-          <small>Resume</small>
-        </div>
-        <div className="cp-plan-row is-done">
-          <span className="cp-plan-check"><Icon name="check" /></span>
-          <span>Practice arrays &amp; hashing</span>
-          <small>DSA</small>
-        </div>
-        <div className="cp-plan-row">
-          <span className="cp-plan-check" />
-          <span>Follow up on your interview</span>
-          <small>Jobs</small>
-        </div>
-        <div className="cp-plan-row">
-          <span className="cp-plan-check" />
-          <span>Complete a mock interview</span>
-          <small>Practice</small>
-        </div>
+        <a className="cp-plan-row" href="/profile"><span>Update your profile</span><small>Profile</small></a>
+        <a className="cp-plan-row" href="/jobs"><span>Review saved applications</span><small>Jobs</small></a>
+        <a className="cp-plan-row" href="/dsa"><span>Continue DSA practice</span><small>DSA</small></a>
+        <a className="cp-plan-row" href="/resume"><span>Edit your resume</span><small>Resume</small></a>
       </div>
     </section>
   )
 }
 
-function ResumePanel() {
+function ResumePanel({ data, onRetry }) {
+  const resume = data.value
+  const completeness = resume ? resumeCompleteness(resume) : 0
+
   return (
     <section className="cp-panel cp-resume-panel" id="resume">
       <div className="cp-resume-icon"><Icon name="file" /></div>
       <span className="cp-section-kicker">RESUME CHECK-IN</span>
-      <h2>Your story is taking shape.</h2>
-      <p>Two small updates can make your experience easier to scan.</p>
+      <h2>{data.status === 'ready' ? 'Your saved resume' : 'Resume details'}</h2>
+      {data.status === 'loading' && <p role="status">Loading your saved resume...</p>}
+      {data.status === 'error' && (
+        <p role="alert">{data.error} <button type="button" onClick={onRetry}>Try again</button></p>
+      )}
+      {data.status === 'ready' && (
+        <p>{completeness === 0 ? 'Add details to start building your resume.' : 'Completeness is based on the six sections in your saved resume.'}</p>
+      )}
       <div className="cp-resume-progress">
-        <div className="cp-skill-heading"><span>Resume completeness</span><strong>80%</strong></div>
-        <div className="cp-skill-track" role="progressbar" aria-label="Resume completeness" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100">
-          <span className="green" style={{ width: '80%' }} />
+        <div className="cp-skill-heading"><span>Resume completeness</span><strong>{data.status === 'ready' ? `${completeness}%` : '—'}</strong></div>
+        <div className="cp-skill-track" role="progressbar" aria-label="Resume completeness" aria-valuenow={data.status === 'ready' ? completeness : 0} aria-valuemin="0" aria-valuemax="100">
+          <span className="green" style={{ width: `${data.status === 'ready' ? completeness : 0}%` }} />
         </div>
       </div>
       <a className="cp-panel-action" href="/resume">
@@ -430,38 +612,74 @@ function ResumePanel() {
   )
 }
 
-function ProfilePanel() {
+function ProfilePanel({ data, onRetry }) {
+  const profile = data.value
+  const completion = profile ? profileCompleteness(profile) : 0
+  const profileSummary = profile
+    ? [profile.degree, profile.university, profile.graduationYear].filter(Boolean).join(' · ')
+    : ''
+
   return (
     <section className="cp-panel cp-profile-panel" id="profile">
       <div className="cp-profile-panel-heading">
-        <span className="cp-user-avatar cp-user-avatar-large">AM</span>
+        <span className="cp-user-avatar cp-user-avatar-large">{initialsFor(profile?.name)}</span>
         <div>
           <span className="cp-section-kicker">YOUR PROFILE</span>
-          <h2>Ava Morgan</h2>
-          <p>Computer Science · Year 3</p>
+          <h2>{profile?.name || 'Your account'}</h2>
+          <p>{profileSummary || profile?.email || 'Add your profile details.'}</p>
         </div>
       </div>
       <div className="cp-profile-completion">
         <span>Profile completeness</span>
-        <strong>85%</strong>
+        <strong>{data.status === 'ready' ? `${completion}%` : '—'}</strong>
       </div>
-      <div className="cp-skill-track" role="progressbar" aria-label="Profile completeness" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100">
-        <span className="green" style={{ width: '85%' }} />
+      <div className="cp-skill-track" role="progressbar" aria-label="Profile completeness" aria-valuenow={data.status === 'ready' ? completion : 0} aria-valuemin="0" aria-valuemax="100">
+        <span className="green" style={{ width: `${data.status === 'ready' ? completion : 0}%` }} />
       </div>
-      <span className="cp-profile-hint">Add your portfolio link to complete your profile.</span>
+      {data.status === 'loading' && <p role="status">Loading your profile...</p>}
+      {data.status === 'error' && <p role="alert">{data.error} <button type="button" onClick={onRetry}>Try again</button></p>}
+      {data.status === 'ready' && (
+        <span className="cp-profile-hint">
+          {completion === 100 ? 'Your readiness profile details are complete.' : 'Complete the profile fields used in the readiness estimate.'}
+        </span>
+      )}
     </section>
   )
 }
 
 function Dashboard() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
-
+  const { data, retry: retryDashboardData } = useDashboardData()
+  const profile = data.profile.value
+  const jobs = data.jobs.value || []
+  const dsaStats = data.dsa.value
+  const applicationCount = jobs.filter((job) => job.status !== 'Saved').length
+  const interviewCount = jobs.filter((job) => job.status === 'Interview').length
+  const offerCount = jobs.filter((job) => job.status === 'Offer').length
+  const name = profile?.name?.trim().split(/\s+/)[0] || 'there'
+  const [now] = useState(() => new Date())
+  const dateLabel = new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(now)
+  const metricValue = (section, value) => (
+    section.status === 'ready' ? value : '—'
+  )
+  const metricNote = (section, readyNote) => (
+    section.status === 'loading'
+      ? 'Loading saved records...'
+      : section.status === 'error'
+        ? 'Could not load saved records'
+        : readyNote
+  )
   return (
     <div className="cp-dashboard">
       <Sidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         activeSection="overview"
+        user={profile}
       />
       <main className="cp-main" id="overview">
         <header className="cp-topbar">
@@ -478,54 +696,52 @@ function Dashboard() {
             <div className="cp-breadcrumb"><span>Workspace</span><Icon name="chevron" /><strong>Overview</strong></div>
           </div>
           <div className="cp-topbar-actions">
-            <span className="cp-season-pill"><span /> Placement season 2026</span>
+            <span className="cp-season-pill"><span /> Placement workspace</span>
             <Notifications />
-            <span className="cp-user-avatar cp-topbar-avatar" aria-label="Ava Morgan">AM</span>
+            <span className="cp-user-avatar cp-topbar-avatar" aria-label={profile?.name || 'Your account'}>
+              {initialsFor(profile?.name)}
+            </span>
           </div>
         </header>
 
         <div className="cp-content">
           <section className="cp-welcome">
             <div>
-              <span className="cp-section-kicker">WEDNESDAY, OCTOBER 15</span>
-              <h1>Good morning, Ava <span>✳</span></h1>
-              <p>Here&apos;s a little snapshot of the progress you&apos;re making.</p>
+              <span className="cp-section-kicker">{dateLabel}</span>
+              <h1>{greetingFor(now.getHours())}, {name} <span>✳</span></h1>
+              <p>Your dashboard summarizes information saved to your account.</p>
             </div>
             <a className="cp-primary-button" href="#weekly-plan">
-              View weekly plan <Icon name="arrow" />
+              Choose a next step <Icon name="arrow" />
             </a>
           </section>
 
           <div className="cp-metrics-grid">
             <MetricCard
               label="Applications"
-              value="12"
-              note="roles in progress"
-              trend="↑ 3"
+              value={metricValue(data.jobs, applicationCount)}
+              note={metricNote(data.jobs, 'Saved roles with an application status')}
               icon="briefcase"
               color="sage"
             />
             <MetricCard
               label="Interviews"
-              value="3"
-              note="one this week"
-              trend=""
+              value={metricValue(data.jobs, interviewCount)}
+              note={metricNote(data.jobs, 'At interview stage')}
               icon="user"
               color="peach"
             />
             <MetricCard
               label="Offers"
-              value="1"
-              note="you earned this"
-              trend=""
+              value={metricValue(data.jobs, offerCount)}
+              note={metricNote(data.jobs, 'At offer stage')}
               icon="spark"
               color="lavender"
             />
             <MetricCard
               label="DSA problems"
-              value="68"
-              note="of 100 goal"
-              trend="↑ 12"
+              value={metricValue(data.dsa, dsaStats?.solvedCount)}
+              note={metricNote(data.dsa, 'Marked solved in your saved progress')}
               icon="code"
               color="blue"
             />
@@ -534,23 +750,23 @@ function Dashboard() {
           <ReadinessCard />
 
           <div className="cp-primary-grid">
-            <ApplicationsPanel />
-            <DsaPanel />
+            <ApplicationsPanel data={data.jobs} onRetry={retryDashboardData} />
+            <DsaPanel data={data.dsa} onRetry={retryDashboardData} />
           </div>
 
           <div className="cp-secondary-grid">
-            <SkillsPanel />
-            <WeeklyPlan />
+            <SkillsPanel data={data.skills} onRetry={retryDashboardData} />
+            <WorkspaceActionsPanel />
           </div>
 
           <div className="cp-tertiary-grid">
-            <ResumePanel />
-            <ProfilePanel />
+            <ResumePanel data={data.resume} onRetry={retryDashboardData} />
+            <ProfilePanel data={data.profile} onRetry={retryDashboardData} />
           </div>
 
           <footer className="cp-footer">
             <span>CareerPilot · Your placement journey, with a plan.</span>
-            <span>All dashboard data is sample data.</span>
+            <span>Dashboard figures come from your saved account data.</span>
           </footer>
         </div>
       </main>

@@ -169,6 +169,142 @@
   text-align: center;
 }
 
+.wp-job-editor {
+  margin: 0 0 15px;
+  padding: 16px;
+  border: 1px solid #e6ebe2;
+  border-radius: 8px;
+  background: #fafbf8;
+}
+
+.wp-job-editor-heading,
+.wp-job-form-actions,
+.wp-job-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wp-job-editor-heading {
+  margin-bottom: 13px;
+}
+
+.wp-job-editor-heading h3 {
+  margin: 0;
+  color: var(--cp-ink);
+  font-size: 13px;
+  font-weight: 680;
+}
+
+.wp-job-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wp-job-field {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  color: var(--cp-muted);
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.wp-job-field input,
+.wp-job-field select,
+.wp-job-field textarea {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid #dfe6dc;
+  border-radius: 5px;
+  color: var(--cp-ink);
+  background: white;
+  font: inherit;
+  font-size: 10px;
+}
+
+.wp-job-field textarea {
+  resize: vertical;
+}
+
+.wp-job-field input:focus,
+.wp-job-field select:focus,
+.wp-job-field textarea:focus {
+  border-color: var(--cp-green);
+  outline: 2px solid rgb(49 91 69 / 12%);
+}
+
+.wp-job-field input[aria-invalid="true"] {
+  border-color: #b6493e;
+}
+
+.wp-job-field small,
+.wp-job-form-error {
+  color: #a3372e;
+  font-size: 9px;
+}
+
+.wp-job-notes {
+  grid-column: 1 / -1;
+}
+
+.wp-job-form-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.wp-job-form-error {
+  margin: 12px 0 0;
+  line-height: 1.5;
+}
+
+.wp-job-form-error a,
+.wp-job-load-error a {
+  color: var(--cp-green);
+  font-weight: 700;
+}
+
+.wp-job-notice {
+  margin: 0 0 12px;
+  color: var(--cp-green);
+  font-size: 10px;
+}
+
+.wp-job-row-actions {
+  justify-content: flex-start;
+}
+
+.wp-job-row-actions .wp-outline-button {
+  min-height: 27px;
+  padding-inline: 8px;
+}
+
+.wp-delete-button {
+  color: #a3372e;
+}
+
+.wp-job-load-error {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.wp-job-load-error p {
+  margin: 0;
+}
+
+.wp-empty-add {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
 .wp-data-note {
   margin: 12px 0 0;
   color: var(--cp-subtle);
@@ -257,10 +393,38 @@
 .wp-problem-row {
   min-height: 55px;
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 62px 80px 15px;
+  grid-template-columns: 18px minmax(0, 1fr) 48px 64px auto;
   align-items: center;
   gap: 11px;
   border-top: 1px solid #f0f2ee;
+}
+
+.wp-dsa-editor {
+  margin-top: 16px;
+}
+
+.wp-dsa-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.wp-dsa-filters .wp-outline-button {
+  margin-bottom: 1px;
+}
+
+.wp-dsa-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.wp-dsa-row-actions .wp-outline-button {
+  min-height: 26px;
+  padding: 0 7px;
+  font-size: 8px;
 }
 
 .wp-problem-state,
@@ -336,6 +500,10 @@
   color: #a87b44;
 }
 
+.wp-problem-status.attempted {
+  color: #a87b44;
+}
+
 .wp-row-chevron {
   width: 14px;
   height: 14px;
@@ -375,6 +543,162 @@
 
 .wp-resume-checklist {
   margin-bottom: 0;
+}
+
+.wp-resume-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.wp-resume-form {
+  display: grid;
+  gap: 16px;
+}
+
+.wp-resume-editor-section {
+  min-width: 0;
+  margin: 0;
+  padding: 13px;
+  border: 1px solid #edf0e9;
+  border-radius: 7px;
+}
+
+.wp-resume-editor-section > legend,
+.wp-resume-editor-heading h3 {
+  padding: 0 5px;
+  color: var(--cp-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.wp-resume-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.wp-resume-editor-heading h3 {
+  margin: 0;
+}
+
+.wp-resume-entry {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 11px;
+  border: 1px solid #e8ece4;
+  border-radius: 6px;
+}
+
+.wp-resume-entry > legend {
+  padding: 0 5px;
+  color: var(--cp-muted);
+  font-size: 9px;
+}
+
+.wp-resume-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.wp-resume-entry-wide {
+  grid-column: 1 / -1;
+}
+
+.wp-field textarea {
+  width: 100%;
+  min-height: 74px;
+  padding: 9px 10px;
+  border: 1px solid #e2e7e0;
+  border-radius: 6px;
+  color: var(--cp-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 450;
+  resize: vertical;
+}
+
+.wp-field textarea:focus {
+  border-color: #91aa8e;
+  outline: 2px solid #e4eddc;
+}
+
+.wp-resume-analysis {
+  margin-top: 16px;
+}
+
+.wp-resume-analysis > .wp-data-note {
+  margin-top: -5px;
+}
+
+.wp-resume-analysis-form {
+  display: grid;
+  gap: 12px;
+}
+
+.wp-resume-analysis-form > .wp-outline-button {
+  justify-self: start;
+}
+
+.wp-resume-analysis-form .wp-field small {
+  color: var(--cp-subtle);
+  font-size: 8px;
+  font-weight: 450;
+  text-align: right;
+}
+
+.wp-resume-analysis-results {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid #edf0e9;
+}
+
+.wp-resume-analysis-results h3 {
+  margin: 14px 0 6px;
+  color: var(--cp-ink);
+  font-size: 11px;
+}
+
+.wp-resume-analysis-results > p,
+.wp-resume-analysis-results li,
+.wp-resume-keywords p {
+  color: var(--cp-muted);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.wp-resume-keywords p {
+  overflow-wrap: anywhere;
+}
+
+.wp-resume-section-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.wp-resume-section-checks span {
+  padding: 5px 7px;
+  border-radius: 5px;
+  color: #916a4b;
+  background: #f8f0e8;
+  font-size: 8px;
+}
+
+.wp-resume-section-checks span.is-found {
+  color: #55745b;
+  background: #edf2e9;
+}
+
+.wp-resume-analysis-results ul {
+  display: grid;
+  gap: 5px;
+  padding-left: 17px;
 }
 
 .wp-resume-progress {
@@ -440,6 +764,49 @@
   color: #555f56;
   background: #fdfdfb;
   box-shadow: 0 5px 18px rgb(40 58 44 / 4%);
+}
+
+.wp-resume-preview > header {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e3e7df;
+}
+
+.wp-resume-preview > header h2 {
+  margin-top: 0;
+}
+
+.wp-resume-preview > header p,
+.wp-resume-preview section > p,
+.wp-resume-preview-entry p {
+  overflow-wrap: anywhere;
+}
+
+.wp-resume-preview section {
+  margin-top: 18px;
+}
+
+.wp-resume-preview-entry {
+  display: grid;
+  gap: 3px;
+  margin-top: 8px;
+  break-inside: avoid;
+}
+
+.wp-resume-preview-entry strong {
+  color: var(--cp-ink);
+  font-size: 10px;
+}
+
+.wp-resume-preview-entry small {
+  color: var(--cp-subtle);
+  font-size: 8px;
+}
+
+.wp-resume-preview-entry p {
+  margin: 3px 0 0;
+  color: var(--cp-muted);
+  font-size: 9px;
+  line-height: 1.6;
 }
 
 .wp-resume-preview h2 {
@@ -597,6 +964,46 @@
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(245px, 0.8fr);
   gap: 16px;
+}
+
+.wp-skill-row {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid #f0f2ee;
+}
+
+.wp-skill-row > div:first-child {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.wp-skill-row strong {
+  color: var(--cp-ink);
+  font-size: 10px;
+}
+
+.wp-skill-row small {
+  color: var(--cp-muted);
+  font-size: 8px;
+}
+
+.wp-inline-skill-form {
+  display: grid;
+  gap: 12px;
+}
+
+.wp-inline-skill-form .wp-job-form-actions {
+  justify-content: flex-end;
+  margin-top: 2px;
+}
+
+.wp-inline-skill-form .wp-job-form-error,
+.wp-inline-skill-form .wp-job-notice {
+  margin: 0;
 }
 
 .wp-skill-breakdown,
@@ -784,6 +1191,17 @@
   outline: 2px solid #e4eddc;
 }
 
+.wp-field input:disabled,
+.wp-field select:disabled {
+  cursor: not-allowed;
+  background: #f6f7f4;
+}
+
+.wp-field input[readonly] {
+  color: var(--cp-muted);
+  background: #f6f7f4;
+}
+
 .wp-form-footer {
   min-height: 47px;
   display: flex;
@@ -962,16 +1380,34 @@
   }
 
   .wp-job-table {
-    min-width: 570px;
+    min-width: 720px;
+  }
+
+  .wp-job-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wp-job-notes {
+    grid-column: auto;
   }
 
   .wp-problem-row {
-    grid-template-columns: 17px minmax(0, 1fr) 48px 14px;
+    grid-template-columns: 17px minmax(0, 1fr) 48px;
+    align-items: start;
     gap: 7px;
+    padding: 9px 0;
   }
 
   .wp-problem-status {
     display: none;
+  }
+
+  .wp-dsa-row-actions {
+    grid-column: 2 / -1;
+  }
+
+  .wp-dsa-filters {
+    grid-template-columns: 1fr 1fr;
   }
 
   .wp-problem-name strong {
@@ -1019,5 +1455,45 @@
   .wp-content *::before,
   .wp-content *::after {
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .wp-resume-print,
+  .wp-resume-print * {
+    visibility: visible !important;
+  }
+
+  .wp-resume-print {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    color: #252b26 !important;
+    background: white !important;
+    box-shadow: none !important;
+    font-family: Arial, sans-serif !important;
+  }
+
+  .wp-resume-print h2,
+  .wp-resume-print h3,
+  .wp-resume-print strong {
+    color: #252b26 !important;
+  }
+
+  .wp-resume-print section,
+  .wp-resume-preview-entry {
+    break-inside: avoid;
+  }
+
+  @page {
+    size: letter;
+    margin: 0.65in;
   }
 }

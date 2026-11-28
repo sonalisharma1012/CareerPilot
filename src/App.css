@@ -1055,7 +1055,7 @@ a:focus-visible {
 
   .preview-wrap {
     min-height: 420px;
-    margin-inline: -9px;
+    margin-inline: 0;
   }
 
   .preview-orbit-one {

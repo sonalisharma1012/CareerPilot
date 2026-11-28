@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Dashboard from './pages/Dashboard'
+import AuthPage from './pages/AuthPage'
+import { apiRequest, AUTH_EXPIRED_EVENT, getAuthToken } from './lib/api'
 import {
   DsaPage,
   JobsPage,
@@ -113,6 +115,8 @@ function Navbar() {
           <a href="#features" onClick={() => setIsMenuOpen(false)}>Features</a>
           <a href="#how-it-works" onClick={() => setIsMenuOpen(false)}>How it works</a>
           <a href="#student-preview" onClick={() => setIsMenuOpen(false)}>For students</a>
+          <a href="/login" onClick={() => setIsMenuOpen(false)}>Log in</a>
+          <a href="/signup" onClick={() => setIsMenuOpen(false)}>Sign up</a>
         </div>
         <a className="button button-nav" href="/dashboard">
           Dashboard <ArrowIcon diagonal />
@@ -343,6 +347,8 @@ function Landingpage() {
 function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   const routes = {
+    '/login': <AuthPage mode="login" />,
+    '/signup': <AuthPage mode="signup" />,
     '/dashboard': <Dashboard />,
     '/jobs': <JobsPage />,
     '/dsa': <DsaPage />,
@@ -350,8 +356,125 @@ function App() {
     '/skills': <SkillsPage />,
     '/profile': <ProfilePage />,
   }
+  const protectedPaths = new Set([
+    '/dashboard',
+    '/jobs',
+    '/dsa',
+    '/resume',
+    '/skills',
+    '/profile',
+  ])
+  const page = routes[path]
 
-  return routes[path] || <Landingpage />
+  useEffect(() => {
+    function handleExpiredSession() {
+      window.location.replace('/login')
+    }
+
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleExpiredSession)
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpiredSession)
+  }, [])
+
+  return page
+    ? protectedPaths.has(path)
+      ? <ProtectedRoute>{page}</ProtectedRoute>
+      : page
+    : <Landingpage />
+}
+
+export function ProtectedRoute({ children }) {
+  const [authState, setAuthState] = useState(() => {
+    try {
+      return {
+        status: getAuthToken() ? 'checking' : 'unauthenticated',
+        error: '',
+      }
+    } catch (storageError) {
+      return { status: 'error', error: storageError.message }
+    }
+  })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let token
+
+    try {
+      token = getAuthToken()
+    } catch {
+      window.location.replace('/login')
+      return () => controller.abort()
+    }
+
+    if (!token) {
+      window.location.replace('/login')
+      return () => controller.abort()
+    }
+
+    apiRequest('/api/auth/me', { signal: controller.signal })
+      .then((result) => {
+        if (!result.user || typeof result.user.id !== 'string') {
+          throw new Error('The server did not return a valid account session.')
+        }
+        setAuthState({ status: 'authenticated', error: '' })
+      })
+      .catch((requestError) => {
+        if (requestError.name === 'AbortError') {
+          return
+        }
+        if (requestError.status === 401) {
+          setAuthState({ status: 'unauthenticated', error: '' })
+          return
+        }
+        setAuthState({
+          status: 'error',
+          error: requestError.message || 'Unable to verify your session.',
+        })
+      })
+
+    return () => controller.abort()
+  }, [attempt])
+
+  if (authState.status === 'checking') {
+    return <main aria-busy="true" role="status">Verifying your session...</main>
+  }
+
+  if (authState.status === 'unauthenticated') {
+    return (
+      <main>
+        <p role="status">Redirecting to sign in...</p>
+      </main>
+    )
+  }
+
+  if (authState.status === 'error') {
+    return (
+      <main>
+        <h1>Could not verify your session</h1>
+        <p role="alert">{authState.error}</p>
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              if (!getAuthToken()) {
+                setAuthState({ status: 'unauthenticated', error: '' })
+                return
+              }
+              setAuthState({ status: 'checking', error: '' })
+              setAttempt((current) => current + 1)
+            } catch (storageError) {
+              setAuthState({ status: 'error', error: storageError.message })
+            }
+          }}
+        >
+          Try again
+        </button>
+        <p><a href="/login">Go to sign in</a></p>
+      </main>
+    )
+  }
+
+  return children
 }
 
 export default App
